@@ -1,8 +1,6 @@
 use std::fs::File;
 
-use crate::wav::WavReader;
-
-mod wav;
+use audateci::wav::WavReader;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let Some(path) = std::env::args_os().nth(1) else {
