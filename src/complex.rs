@@ -4,6 +4,8 @@ use std::{
     str::FromStr,
 };
 
+use thiserror::Error;
+
 #[allow(non_camel_case_types)]
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 /// A complex number with real and imaginary parts being f64
@@ -15,6 +17,7 @@ pub struct c128 {
 impl c128 {
     pub const ZERO: Self = Self::new(0.0, 0.0);
     pub const ONE: Self = Self::new(1.0, 0.0);
+    pub const IM_UNIT: Self = Self::new(0.0, 1.0);
 
     pub const fn new(re: f64, im: f64) -> Self {
         Self { re, im }
@@ -167,27 +170,17 @@ impl Display for c128 {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Error, Clone, Copy, PartialEq, Eq)]
 pub enum ParseComplexError {
+    #[error("invalid real part")]
     BadRealPart,
+    #[error("invalid imaginary part")]
     BadImaginaryPart,
+    #[error("missing + or - between real and imaginary parts")]
     MissingSignSeparator,
+    #[error("missing trailing i")]
     MissingILiteral,
 }
-
-impl Display for ParseComplexError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let reason = match self {
-            Self::BadRealPart => "invalid real part",
-            Self::BadImaginaryPart => "invalid imaginary part",
-            Self::MissingSignSeparator => "missing + or - between real and imaginary parts",
-            Self::MissingILiteral => "missing trailing i",
-        };
-        f.write_str(reason)
-    }
-}
-
-impl std::error::Error for ParseComplexError {}
 
 impl FromStr for c128 {
     type Err = ParseComplexError;

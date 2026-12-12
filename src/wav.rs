@@ -1,6 +1,8 @@
 use std::fmt::{self, Display};
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
 
+use thiserror::Error;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SampleFormat {
     PcmU8,
@@ -47,45 +49,19 @@ pub struct WavInfo {
     pub frame_count: u64,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum WavError {
-    Io(std::io::Error),
+    #[error("I/O error: {0}")]
+    Io(#[from] io::Error),
+    #[error("invalid WAV file: {0}")]
     InvalidFile(&'static str),
+    #[error("unsupported WAV format code {format_code} with {bits_per_sample} bits per sample")]
     UnsupportedFormat {
         format_code: u16,
         bits_per_sample: u16,
     },
-}
-
-impl fmt::Display for WavError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Io(err) => write!(f, "I/O error: {err}"),
-            Self::InvalidFile(reason) => write!(f, "invalid WAV file: {reason}"),
-            Self::UnsupportedFormat {
-                format_code,
-                bits_per_sample,
-            } => write!(
-                f,
-                "unsupported WAV format code {format_code} with {bits_per_sample} bits per sample"
-            ),
-        }
-    }
-}
-
-impl std::error::Error for WavError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io(err) => Some(err),
-            _ => None,
-        }
-    }
-}
-
-impl From<io::Error> for WavError {
-    fn from(err: io::Error) -> Self {
-        Self::Io(err)
-    }
+    #[error("output buffer must hold whole frames")]
+    InvalidOutputBuffer,
 }
 
 /// Reads normalized, interleaved frames from an uncompressed RIFF/WAVE file.
@@ -171,9 +147,7 @@ impl<R: Read + Seek> WavReader<R> {
     pub fn read_frames(&mut self, out: &mut [f64]) -> Result<usize, WavError> {
         let channels = usize::from(self.info.spec.channels);
         if !out.len().is_multiple_of(channels) {
-            return Err(WavError::InvalidFile(
-                "output buffer must hold whole frames",
-            ));
+            return Err(WavError::InvalidOutputBuffer);
         }
 
         let capacity = out.len() / channels;
