@@ -53,6 +53,16 @@ pub fn fft(input: &[c128]) -> Result<Vec<c128>, FftError> {
     Ok(output)
 }
 
+pub fn apply_hanning_window(input: &mut [f64]) {
+    let n = input.len();
+    if n < 2 {
+        return;
+    }
+    for (i, value) in input.iter_mut().enumerate() {
+        *value *= 0.5 * (1.0 - (2.0 * PI * i as f64 / (n - 1) as f64).cos())
+    }
+}
+
 fn bit_reverse(slice: &mut [c128]) {
     let n = slice.len();
     let mut reversed = 0;
@@ -73,6 +83,19 @@ fn bit_reverse(slice: &mut [c128]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hann_window_tapers_ends_and_preserves_center() {
+        let mut samples = [1.0; 5];
+        apply_hanning_window(&mut samples);
+        for (actual, expected) in samples.into_iter().zip([0.0, 0.5, 1.0, 0.5, 0.0]) {
+            assert!((actual - expected).abs() < 1e-12);
+        }
+
+        let mut single = [0.75];
+        apply_hanning_window(&mut single);
+        assert_eq!(single, [0.75]);
+    }
 
     #[test]
     fn bit_reversal_orders_eight_elements() {

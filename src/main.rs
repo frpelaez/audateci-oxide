@@ -1,7 +1,12 @@
 use std::fs::File;
 
 use anyhow::{Context, Result, bail};
-use audateci::{cli::Cli, complex::c128, fft::fft_in_place, wav::WavReader};
+use audateci::{
+    cli::Cli,
+    complex::c128,
+    fft::{apply_hanning_window, fft_in_place},
+    wav::WavReader,
+};
 use clap::Parser;
 
 fn main() -> Result<()> {
@@ -39,13 +44,15 @@ fn main() -> Result<()> {
 
     let mut interleaved = vec![0.0; cli.window_size * channels];
     let frames_read = reader.read_frames(&mut interleaved)?;
-    let mut spectrum = vec![c128::ZERO; cli.window_size];
-    for (sample, frame) in spectrum
+    let mut mono = vec![0.0; cli.window_size];
+    for (sample, frame) in mono
         .iter_mut()
         .zip(interleaved.chunks_exact(channels).take(frames_read))
     {
-        *sample = c128::from(frame[0]);
+        *sample = frame[0];
     }
+    apply_hanning_window(&mut mono);
+    let mut spectrum: Vec<c128> = mono.into_iter().map(c128::from).collect();
     fft_in_place(&mut spectrum).context("could not transform audio window")?;
 
     let mut peaks: Vec<_> = spectrum[..=cli.window_size / 2]
@@ -61,7 +68,7 @@ fn main() -> Result<()> {
         info.spec.sample_rate, channels, info.frame_count
     );
     println!(
-        "FFT: {} frames from {:.3} s ({} frames read, channel 1)",
+        "  FFT: {} frames from {:.3} s ({} frames read, channel 1, Hann window)",
         cli.window_size, cli.start_seconds, frames_read
     );
     println!(
